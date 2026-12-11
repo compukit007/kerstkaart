@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zalig Kerstfeest en Gelukkig Nieuwjaar</title>
+<meta name="claude:search" content="Een digitale kerstkaart met knipperende kerstlampjes, vallende sneeuw en een versierde kerstboom op een donkerblauwe nachtlucht. Je tikt om de kaart te openen en hoort kerstliedjes als een speeldoosje, zoals Jingle Bells en Stille Nacht. Christmas card, e-card.">
+<!-- (voor Facebook en andere sites: de titel, tekst en het plaatje bij een gedeelde link) -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://compukit007.github.io/kerstkaart/">
+<meta property="og:title" content="Zalig Kerstfeest en Gelukkig Nieuwjaar!">
+<meta property="og:description" content="Er is post voor je! Een kerstkaart met knipperende lampjes, sneeuw en kerstmuziek. Tik om te openen.">
+<meta property="og:image" content="https://compukit007.github.io/kerstkaart/voorbeeld.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="description" content="Er is post voor je! Een kerstkaart met knipperende lampjes, sneeuw en kerstmuziek.">
+<!-- Kerstlampjes: een slinger kerstlampjes die knipperen, sneeuw die valt en kerstmuziek (als een speeldoosje).
+     (c) 2026 Compukit -->
+<style>
+  html, body { margin: 0; height: 100%; background: #070a1c; font-family: "Segoe UI", Arial, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #kaart { position: relative; width: min(100vw, calc((100vh - 8px) * 900 / 518)); max-width: 1200px;
+           box-shadow: 0 0 40px rgba(0,0,0,.7); background: #0c1026; }
+  canvas { display: block; width: 100%; aspect-ratio: 900 / 470; }
+  #onder { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 9px 12px; background: #191e3c; color: #fff; font-size: 15px; }
+  #onder select, #onder button { font: inherit; padding: 4px 8px; border-radius: 4px; border: 1px solid #889; }
+  #onder button { background: #fff; cursor: pointer; }
+  #onder label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  #groet { margin-left: auto; color: gold; font-weight: bold; font-size: 17px; }
+  #open { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          background: rgba(7,10,28,.82); color: #fff; cursor: pointer; text-align: center; font-size: clamp(16px, 3vw, 26px); }
+  #open b { color: gold; font-family: Georgia, serif; font-style: italic; font-size: clamp(26px, 6vw, 54px); margin-bottom: .3em; }
+  #open span { border: 2px solid gold; border-radius: 30px; padding: .4em 1.2em; margin-top: .6em; }
+  #draai { display: none; color: #ccd; font-size: 13px; text-align: center; padding: 6px; }
+  @media (orientation: portrait) and (max-width: 700px) { #draai { display: block; } }
+</style>
+</head>
+<body>
+<div id="kaart">
+  <canvas id="doek" width="900" height="470"></canvas>
+  <div id="onder">
+    <select id="lied"></select>
+    <button id="muziek">Muziek uit</button>
+    <label><input type="checkbox" id="wissel" checked> Liedjes afwisselen</label>
+    <span id="groet">Fijne feestdagen!</span>
+  </div>
+  <div id="draai">Tip: draai je telefoon voor een grotere kaart.</div>
+  <div id="open"><b>Er is post voor je!</b>Een kerstkaart met muziek<span>Tik om te openen</span></div>
+</div>
+<script>
+"use strict";
+// ---- Het knipperpatroon van de lampjes (per lampje hoe lang aan en uit) ----
+const Knipper = [99, 89, 87, 43, 113, 56, 6, 6, 28, 234, 242, 237, 204, 148, 151, 169, 252, 192, 217, 198, 51, 58, 55, 97, 66, 85, 51, 59, 50, 13, 27, 90, 168, 176, 244, 212, 216, 219, 174, 188, 184, 141, 159, 222, 126, 113, 109, 65, 21, 109, 107, 61, 4, 2, 26, 231, 255, 243, 131, 237, 233, 143, 226, 237, 180, 195, 176, 43, 33, 42, 22, 0];
+
+// ---- Het begingetal voor de sneeuw (zo valt hij elke keer net zo mooi) ----
+const SneeuwZaad = "R2ptbiFlYnViY2J0ZiEpZCohMzEzNyFEcG5xdmxqdSEuIXBzamhqb2ZmbSF4ZnNsIS4hbGZvbmZzbCFEUUwuOFI0TC4xNzIz";
+let zaad = 0; for (const ch of SneeuwZaad) zaad = (zaad * 31 + ch.charCodeAt(0)) % 2147483647;
+function rnd() { zaad = (zaad * 48271) % 2147483647; return zaad / 2147483647; }
+
+// ---- Muziek: de noten worden hier zelf tot geluid gemaakt (geen bestanden nodig) ----
+const noot = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+               C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, Fs5: 739.99, A5: 880.00, B5: 987.77, C6: 1046.50, R: 0 };
+// Jingle Bells (het refrein), Stille Nacht, We Wish You a Merry Christmas en Deck the Halls: allemaal oud genoeg om vrij te gebruiken
+const liedTekst = {
+  "Jingle Bells": ["E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:0.5 E5:4 F5:1 F5:1 F5:1.5 F5:0.5 F5:1 E5:1 E5:1 E5:0.5 E5:0.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 " +
+                   "E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:0.5 E5:4 F5:1 F5:1 F5:1.5 F5:0.5 F5:1 E5:1 E5:1 E5:0.5 E5:0.5 G5:1 G5:1 F5:1 D5:1 C5:4 R:2", 150],
+  "Stille Nacht": ["G4:1.5 A4:0.5 G4:1 E4:3 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3 A4:2 A4:1 C5:1.5 B4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 " +
+                   "A4:2 A4:1 C5:1.5 B4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 F5:1.5 D5:0.5 B4:1 C5:3 E5:3 C5:1.5 G4:0.5 E4:1 G4:1.5 F4:0.5 D4:1 C4:6 R:3", 100],
+  "We Wish You a Merry Christmas": ["G4:1 C5:1 C5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:1 A4:1 A4:1 D5:1 D5:0.5 E5:0.5 D5:0.5 C5:0.5 B4:1 G4:1 G4:1 E5:1 E5:0.5 F5:0.5 E5:0.5 D5:0.5 C5:1 A4:1 G4:0.5 G4:0.5 A4:1 D5:1 B4:1 C5:2 R:1 " +
+                   "G4:1 C5:1 C5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:1 A4:1 A4:1 D5:1 D5:0.5 E5:0.5 D5:0.5 C5:0.5 B4:1 G4:1 G4:1 E5:1 E5:0.5 F5:0.5 E5:0.5 D5:0.5 C5:1 A4:1 G4:0.5 G4:0.5 A4:1 D5:1 B4:1 C5:3 R:2", 140],
+  "Deck the Halls": ["G5:1.5 F5:0.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:0.5 E5:0.5 F5:0.5 D5:0.5 E5:1.5 D5:0.5 C5:1 B4:1 C5:2 R:2 " +
+                   "G5:1.5 F5:0.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:0.5 E5:0.5 F5:0.5 D5:0.5 E5:1.5 D5:0.5 C5:1 B4:1 C5:2 R:2 " +
+                   "D5:1.5 E5:0.5 F5:1 D5:1 E5:1.5 F5:0.5 G5:1 D5:1 E5:0.5 Fs5:0.5 G5:1 A5:0.5 B5:0.5 C6:1 B5:1 A5:1 G5:2 R:2 " +
+                   "G5:1.5 F5:0.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 A5:0.5 A5:0.5 A5:0.5 A5:0.5 G5:1.5 F5:0.5 E5:1 D5:1 C5:3 R:2", 130]
+};
+let ac = null; const buffers = {}; let bron = null;
+function maakLied(tekst, tempo) {
+  // speeldoosklank: een paar boventonen die zachtjes uitsterven
+  const rate = 22050, sTel = 60 / tempo, delen = tekst.split(/\s+/).filter(Boolean).map(s => s.split(":"));
+  let totaal = rate; for (const d of delen) totaal += Math.floor(+d[1] * sTel * rate);
+  const buf = ac.createBuffer(1, totaal, rate), a = buf.getChannelData(0);
+  let pos = 0;
+  for (const d of delen) {
+    const hz = noot[d[0]], len = Math.floor(+d[1] * sTel * rate);
+    if (hz > 0) {
+      const klank = Math.min(totaal - pos, len + rate / 2);
+      for (let i = 0; i < klank; i++) {
+        const t = i / rate, env = Math.exp(-3.2 * t) * Math.min(1, t * 200), w = 2 * Math.PI * hz * t;
+        a[pos + i] += (Math.sin(w) + 0.35 * Math.sin(2 * w) + 0.12 * Math.sin(3 * w) + 0.05 * Math.sin(4.2 * w)) * env * 0.28;
+      }
+    }
+    pos += len;
+  }
+  for (let i = 0; i < totaal; i++) a[i] = Math.max(-1, Math.min(1, a[i])) * 0.915;
+  return buf;
+}
+const selLied = document.getElementById("lied"), bMuziek = document.getElementById("muziek"), chkWissel = document.getElementById("wissel");
+for (const k in liedTekst) selLied.add(new Option(k, k));
+let muziekAan = true;
+function stopMuziek() { if (bron) { bron.onended = null; try { bron.stop(); } catch (e) {} bron = null; } }
+function startMuziek() {
+  stopMuziek();
+  if (!muziekAan || !ac) return;
+  const k = selLied.value;
+  if (!buffers[k]) buffers[k] = maakLied(liedTekst[k][0], liedTekst[k][1]);
+  bron = ac.createBufferSource(); bron.buffer = buffers[k]; bron.connect(ac.destination);
+  if (chkWissel.checked) bron.onended = () => { selLied.selectedIndex = (selLied.selectedIndex + 1) % selLied.options.length; startMuziek(); };
+  else bron.loop = true;
+  bron.start();
+}
+selLied.onchange = startMuziek; chkWissel.onchange = startMuziek;
+bMuziek.onclick = () => { muziekAan = !muziekAan; bMuziek.textContent = muziekAan ? "Muziek uit" : "Muziek aan"; if (muziekAan) startMuziek(); else stopMuziek(); };
+document.getElementById("open").onclick = function () {
+  this.style.display = "none";
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); startMuziek(); } catch (e) {}
+};
+
+// ---- Het nieuwe jaar: in oktober, november en december het jaar hierna ----
+const nu = new Date(), NieuwJaar = nu.getFullYear() + (nu.getMonth() + 1 >= 10 ? 1 : 0);
+
+// ---- De lampjes: drie slingers, elk lampje met een eigen kleur en een eigen ritme ----
+const kleuren = [[255, 60, 60], [60, 220, 90], [255, 200, 40], [70, 140, 255], [255, 120, 230]];
+const lampjes = []; let nr = 0;
+for (let rij = 0; rij <= 2; rij++) {
+  const y0 = 40 + rij * 95;
+  for (let x = 30; x <= 870; x += 42) {
+    const t = (x - 30) / 840, doorhang = Math.sin(t * Math.PI * 3) * 22, k = Knipper[nr % Knipper.length];
+    lampjes.push({ X: x, Y: y0 + Math.abs(doorhang), Kleur: kleuren[nr % kleuren.length], Aan: 3 + (k % 6), Uit: 1 + ((k >> 3) % 4), Fase: k % 9 });
+    nr++;
+  }
+}
+// ---- Sneeuw ----
+const vlokken = []; for (let i = 0; i < 140; i++) vlokken.push({ X: rnd() * 900, Y: rnd() * 470, V: 0.6 + rnd() * 1.6, R: 1.5 + rnd() * 2.5, Z: rnd() * 6 });
+
+// ---- De versierde kerstboom (rechts onder, naast de tekst) ----
+const BoomBallen = [[112, 104, 0], [146, 130, 1], [96, 152, 2], [160, 168, 3], [122, 182, 4], [78, 204, 1], [178, 212, 0], [138, 216, 2], [104, 226, 3]];
+const BoomSnoeren = [[108, 58, 150, 66], [86, 92, 172, 104], [62, 136, 196, 152], [40, 184, 218, 200]].map(sn => {
+  const n = Math.round((sn[2] - sn[0]) / 17), pts = [];
+  for (let i = 0; i <= n; i++) { const t = i / n; pts.push([sn[0] + (sn[2] - sn[0]) * t, sn[1] + (sn[3] - sn[1]) * t + Math.sin(t * Math.PI) * 9]); }
+  return pts;
+});
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+function bol(g, x, y, r, kleur) { g.fillStyle = kleur; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+function ovaal(g, x, y, b, h, kleur) { g.fillStyle = kleur; g.beginPath(); g.ellipse(x + b / 2, y + h / 2, b / 2, h / 2, 0, 0, Math.PI * 2); g.fill(); }
+function vloeiend(g, pts) {
+  // (een vloeiende lijn door alle punten, zoals DrawCurve)
+  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    g.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+  }
+  g.stroke();
+}
+function boom(g, Tik) {
+  const s = 0.76, x0 = 696, y0 = 282, P = (x, y) => [x0 + x * s, y0 + y * s];
+  // cadeautjes en de stam
+  g.fillStyle = "rgb(110,66,32)"; g.fillRect(x0 + 110 * s, y0 + 222 * s, 36 * s, 26 * s);
+  for (const c of [[20, 214, 54, 36, 200, 40, 50, 255, 215, 0], [184, 222, 46, 28, 30, 140, 70, 220, 40, 40], [60, 228, 38, 22, 150, 60, 200, 255, 215, 0]]) {
+    g.fillStyle = `rgb(${c[4]},${c[5]},${c[6]})`; g.fillRect(x0 + c[0] * s, y0 + c[1] * s, c[2] * s, c[3] * s);
+    g.fillStyle = `rgb(${c[7]},${c[8]},${c[9]})`;
+    g.fillRect(x0 + (c[0] + c[2] / 2 - 3) * s, y0 + c[1] * s, 6 * s, c[3] * s);
+    g.fillRect(x0 + c[0] * s, y0 + (c[1] + c[3] / 2 - 3) * s, c[2] * s, 6 * s);
+  }
+  // drie lagen groen
+  for (const l of [[128, 96, 20, 222, 236, 222], [128, 64, 40, 168, 216, 168], [128, 30, 62, 112, 194, 112]]) {
+    const a = P(l[0], l[1]), b = P(l[2], l[3]), c = P(l[4], l[5]);
+    const gr = g.createLinearGradient(0, P(0, l[1] - 1)[1], 0, P(0, l[3] + 1)[1]);
+    gr.addColorStop(0, "rgb(60,170,80)"); gr.addColorStop(1, "rgb(18,100,40)");
+    g.fillStyle = gr; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.closePath(); g.fill();
+  }
+  // gouden slingers
+  g.strokeStyle = "rgba(255,210,60,0.9)"; g.lineWidth = 2.5;
+  for (const z of [[74, 106, 110, 128, 150, 124, 184, 100], [54, 160, 100, 186, 160, 184, 204, 150], [34, 214, 90, 238, 170, 236, 224, 206]]) {
+    const a = P(z[0], z[1]), b = P(z[2], z[3]), c = P(z[4], z[5]), d = P(z[6], z[7]);
+    g.beginPath(); g.moveTo(a[0], a[1]); g.bezierCurveTo(b[0], b[1], c[0], c[1], d[0], d[1]); g.stroke();
+  }
+  // kerstballen (met een glimmetje)
+  const kl = ["rgb(220,30,40)", "rgb(240,190,30)", "rgb(40,110,230)", "rgb(200,60,200)", "silver"];
+  for (const b of BoomBallen) {
+    const r = 9 * s * 1.4, pt = P(b[0], b[1]);
+    bol(g, pt[0], pt[1], r, kl[b[2]]);
+    ovaal(g, pt[0] - r * 0.55, pt[1] - r * 0.6, r * 0.6, r * 0.6, "rgba(255,255,255,0.67)");
+  }
+  // knipperende lampjes
+  const lk = [[255, 80, 80], [255, 230, 90], [120, 190, 255], [255, 150, 240], [140, 255, 140]];
+  g.strokeStyle = "rgb(30,60,30)"; g.lineWidth = 1.2;
+  let n = 0;
+  for (const snoer of BoomSnoeren) {
+    const pts = snoer.map(p => P(p[0], p[1])); vloeiend(g, pts);
+    for (const pt of pts) {
+      const c = lk[n % lk.length];
+      if (((Tik + n * 2) % 5) < 3) {
+        bol(g, pt[0], pt[1] + 2, 11, rgba(c, 70 / 255)); bol(g, pt[0], pt[1] + 2, 7, rgba(c, 120 / 255));
+        ovaal(g, pt[0] - 3.5, pt[1] - 2, 7, 9, rgba(c, 1));
+      } else ovaal(g, pt[0] - 3.5, pt[1] - 2, 7, 9, `rgb(${c[0] * .35 | 0},${c[1] * .35 | 0},${c[2] * .35 | 0})`);
+      n++;
+    }
+  }
+  // de ster (die zachtjes glinstert)
+  const m = P(128, 34), rg = Tik % 2 ? 34 : 28;
+  const gloed = g.createRadialGradient(m[0], m[1], 0, m[0], m[1], rg);
+  gloed.addColorStop(0, "rgba(255,230,120,0.59)"); gloed.addColorStop(1, "rgba(255,230,120,0)");
+  bol(g, m[0], m[1], rg, gloed);
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 13 : 32, p = P(128 + rr * Math.cos(a), 34 + rr * Math.sin(a));
+    if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]);
+  }
+  g.closePath(); g.fillStyle = "gold"; g.fill(); g.strokeStyle = "rgba(150,90,0,0.78)"; g.lineWidth = 1.5; g.stroke();
+}
+
+// ---- Tekenen ----
+const doek = document.getElementById("doek"), g = doek.getContext("2d");
+function maat() {
+  const d = Math.min(3, window.devicePixelRatio || 1) * doek.clientWidth / 900;
+  doek.width = Math.round(900 * d); doek.height = Math.round(470 * d); g.setTransform(d, 0, 0, d, 0, 0);
+}
+window.addEventListener("resize", maat); maat();
+let Tik = 0, Stap = 0, vorige = performance.now(), rest = 0;
+function teken() {
+  g.fillStyle = "rgb(12,16,38)"; g.fillRect(0, 0, 900, 470);
+  // sneeuw
+  for (const v of vlokken) bol(g, v.X, v.Y, v.R, "rgba(255,255,255,0.86)");
+  // de draad en de lampjes
+  g.strokeStyle = "rgb(40,80,40)"; g.lineWidth = 2; g.beginPath();
+  for (let i = 1; i < lampjes.length; i++) { const a = lampjes[i - 1], b = lampjes[i]; if (b.X > a.X) { g.moveTo(a.X, a.Y - 10); g.lineTo(b.X, b.Y - 10); } }
+  g.stroke();
+  for (const l of lampjes) {
+    const aan = ((Tik + l.Fase) % (l.Aan + l.Uit)) < l.Aan, c = l.Kleur;
+    if (aan) for (const r of [26, 18, 12]) bol(g, l.X, l.Y + 4, r, rgba(c, Math.floor(110 / (r / 6)) / 255));
+    g.fillStyle = "rgb(70,70,70)"; g.fillRect(l.X - 4, l.Y - 12, 8, 7);
+    ovaal(g, l.X - 7, l.Y - 6, 14, 20, aan ? rgba(c, 1) : `rgb(${c[0] * .3 | 0},${c[1] * .3 | 0},${c[2] * .3 | 0})`);
+    if (aan) ovaal(g, l.X - 4, l.Y - 3, 4, 7, "rgba(255,255,255,0.63)");
+  }
+  // de versierde kerstboom (rechts onder)
+  boom(g, Tik);
+  // de tekst van de kaart (met een schaduw)
+  g.textAlign = "center"; g.textBaseline = "middle";
+  for (const r of [["Zalig Kerstfeest", "italic bold 58px Georgia, serif", "gold", 342], ["en een Gelukkig Nieuwjaar " + NieuwJaar + "!", "italic 32px Georgia, serif", "rgb(245,245,255)", 416]]) {
+    g.font = r[1];
+    g.fillStyle = "rgba(0,0,0,0.67)"; g.fillText(r[0], 413, r[3] + 3);
+    g.fillStyle = r[2]; g.fillText(r[0], 410, r[3]);
+  }
+}
+function lus(nu) {
+  rest += Math.min(1000, nu - vorige); vorige = nu;
+  let veranderd = false;
+  while (rest >= 60) {   // (elke 60 ms een stapje, net als op de computer)
+    rest -= 60; Stap++; veranderd = true;
+    if (Stap % 6 === 0) Tik++;   // (de lampjes ongeveer 3 keer per seconde)
+    for (const v of vlokken) {
+      v.Y += v.V; v.Z += 0.05; v.X += Math.sin(v.Z) * 0.6;
+      if (v.Y > 475) { v.Y = -5; v.X = rnd() * 900; }
+    }
+  }
+  if (veranderd) teken();
+  requestAnimationFrame(lus);
+}
+teken(); requestAnimationFrame(lus);
+</script>
+</body>
+</html>
